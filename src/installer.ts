@@ -76,3 +76,32 @@ export function installHook(
   }
   return "installed";
 }
+
+export function install(options: InstallOptions): InstallResult {
+  const hooks = discoverHooks(options.source);
+  const target = ensureTarget(options.target);
+  const result: InstallResult = { installed: [], skipped: [], removed: [] };
+  const wanted = new Set(hooks.map((hook) => hook.name));
+
+  for (const hook of hooks) {
+    const status = installHook(hook, target, options.force, options.dryRun);
+    if (status === "installed") {
+      result.installed.push(hook.name);
+    } else {
+      result.skipped.push(hook.name);
+    }
+  }
+
+  if (options.force) {
+    for (const name of readdirSync(target).sort()) {
+      if (!isHookFile(name)) continue;
+      if (wanted.has(name)) continue;
+      if (!options.dryRun) {
+        unlinkSync(join(target, name));
+      }
+      result.removed.push(name);
+    }
+  }
+
+  return result;
+}
